@@ -1,7 +1,7 @@
-local lsp = require('lspconfig')
 local lsputil = require("lspconfig/util")
 
-vim.lsp.enable({'rust_analyzer', 'ts_ls', 'pyright'})
+-- 1. Removed 'rust_analyzer' so rustaceanvim can manage it exclusively
+vim.lsp.enable({'vtsls', 'pyright'})
 
 local lsp_capabilities = require('cmp_nvim_lsp').default_capabilities()
 
@@ -9,11 +9,12 @@ local venv_path = os.getenv('VIRTUAL_ENV')
 local py_path = nil
 -- decide which python executable to use for mypy
 if venv_path ~= nil then
-py_path = venv_path .. "/bin/python3"
+    py_path = venv_path .. "/bin/python3"
 else
-py_path = vim.g.python3_host_prog
+    py_path = vim.g.python3_host_prog
 end
 
+-- rustaceanvim still triggers LspAttach, so all these keymaps remain valid
 vim.api.nvim_create_autocmd('LspAttach', {
     desc = 'LSP actions',
     callback = function(event)
@@ -32,64 +33,38 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end,
 })
 
-require('lspconfig').ts_ls.setup{}
-
-require('lspconfig').lua_ls.setup({
-    capabilities = lsp_capabilities,
-    settings = {
-        Lua = {
-            runtime = {
-                version = 'LuaJIT'
-            },
-            diagnostics = {
-                globals = {'vim'},
-            },
-            workspace = {
-                library = {
-                    vim.env.VIMRUNTIME,
-                }
-            }
-        }
-    }
-})
-
-lsp.pyright.setup {
-    settings = {
-        python = {
-            analysis = {
-                -- warnings in factory boy for meta class overide
-                typeCheckingMode = "basic"
-            }
-        }
-    }
-}
-
-lsp.protols.setup{}
-
-vim.lsp.config('rust_analyzer', {
-    capabilities = lsp_capabilities,
-    settings = {
-        ["rust_analyzer"] = {
-            imports = {
-                granularity = {
-                    group = "module",
+-- 2. Configure rustaceanvim via vim.g.rustaceanvim instead of vim.lsp.config
+vim.g.rustaceanvim = {
+    server = {
+        capabilities = lsp_capabilities,
+        default_settings = {
+            -- Note: rust-analyzer uses a hyphen here, and fixed 'enablue' -> 'enable'
+            ['rust-analyzer'] = {
+                imports = {
+                    granularity = {
+                        group = "module",
+                    },
+                    prefix = "self",
                 },
-                prefix = "self",
-            },
-            cargo = {
-                buildScripts = {
+                cargo = {
+                    features = "all", -- or { "feature_a", "feature_b" }
+                    -- cfgs = { "my_custom_flag" },
+                    -- target = "x86_64-pc-windows-msvc",
+                    -- unsetTest = { "my_crate_name" },
+                    buildScripts = {
+                        enable = true,
+                    },
+                    cfg = {
+                        setTest = true,
+                    }
+                },
+                procMacro = {
                     enable = true,
                 },
             },
-            procMacro = {
-                enablue = true
-            },
-        }
-    }
-})
-
-
-
+        },
+    },
+}
 
 vim.diagnostic.config({
     virtual_text = true,
@@ -100,18 +75,9 @@ vim.diagnostic.config({
     },
 })
 
-vim.lsp.handlers['textDocument/hover'] = vim.lsp.with(
-vim.lsp.handlers.hover,
-{border = 'rounded'}
-)
-
-vim.lsp.handlers['textDocument/signatureHelp'] = vim.lsp.with(
-vim.lsp.handlers.signature_help,
-{border = 'rounded'}
-)
+vim.o.winborder = "rounded"
 
 vim.opt.completeopt = {'menu', 'menuone', 'noselect'}
-
 
 require('luasnip.loaders.from_vscode')
 
